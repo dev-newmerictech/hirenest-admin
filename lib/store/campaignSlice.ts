@@ -104,6 +104,7 @@ const initialState: CampaignState = {
     platform: "all",
     status: "all",
     search: "",
+    uniqueCandidates: true,
   },
 };
 
@@ -397,7 +398,8 @@ export const campaignSlice = createSlice({
       state.analyticsFilters = { ...state.analyticsFilters, ...action.payload };
       if (action.payload.campaignCode !== undefined) {
         state.selectedCampaignCode = action.payload.campaignCode || "all";
-        state.applicantFilters.campaignCode = action.payload.campaignCode || "all";
+        state.applicantFilters.campaignCode =
+          action.payload.campaignCode || "all";
         state.applicantFilters.page = 1;
       }
     },

@@ -169,6 +169,8 @@ const buildApplicantsQuery = (
   if (filters?.search) params.set("search", filters.search);
   if (filters?.startDate) params.set("startDate", filters.startDate);
   if (filters?.endDate) params.set("endDate", filters.endDate);
+  if (filters?.uniqueCandidates !== undefined)
+    params.set("uniqueCandidates", String(filters.uniqueCandidates));
   return params.toString() ? `?${params.toString()}` : "";
 };
 
@@ -457,6 +459,7 @@ export interface IAttributedApplicantsFilters {
   search?: string;
   startDate?: string;
   endDate?: string;
+  uniqueCandidates?: boolean;
 }
 
 export interface IAttributedApplicantItem {
@@ -472,6 +475,8 @@ export interface IAttributedApplicantItem {
   skills: string[];
   jobTitle: string;
   jobPostId: string;
+  applicationsCount?: number;
+  appliedJobs?: string[];
   companyName?: string;
   campaignCode?: string;
   campaignName?: string;

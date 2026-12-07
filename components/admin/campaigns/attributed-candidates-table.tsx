@@ -113,6 +113,7 @@ export function AttributedCandidatesTable() {
         return;
       }
 
+      const isUniqueMode = applicantFilters.uniqueCandidates !== false;
       const flatRows = allRecords.map((item, idx) => ({
         "#": idx + 1,
         "Candidate Name": item.candidateName,
@@ -122,7 +123,11 @@ export function AttributedCandidatesTable() {
             item.candidateCountryCode,
             item.candidatePhone,
           ) || "N/A",
-        "Applied Requisition": item.jobTitle,
+        "Applied Requisition":
+          item.appliedJobs && item.appliedJobs.length > 0
+            ? item.appliedJobs.join(", ")
+            : item.jobTitle,
+        "Applications Count": item.applicationsCount ?? 1,
         Company: item.companyName || "N/A",
         "Campaign Name": item.campaignName || "N/A",
         "Campaign Code": item.campaignCode || "N/A",
@@ -139,7 +144,9 @@ export function AttributedCandidatesTable() {
       const dateStr = format(new Date(), "yyyy-MM-dd");
       exportToExcel(
         flatRows,
-        `campaign-attributed-candidates-${dateStr}`,
+        isUniqueMode
+          ? `campaign-unique-candidates-${dateStr}`
+          : `campaign-attributed-candidates-${dateStr}`,
         "Candidates",
       );
 
@@ -187,6 +194,40 @@ export function AttributedCandidatesTable() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Unique Candidates vs All Applications Toggle */}
+            <div className="flex items-center p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch(
+                    setApplicantFilters({ uniqueCandidates: true, page: 1 }),
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                  applicantFilters.uniqueCandidates !== false
+                    ? "bg-background text-foreground shadow-xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Unique Candidates
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch(
+                    setApplicantFilters({ uniqueCandidates: false, page: 1 }),
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                  applicantFilters.uniqueCandidates === false
+                    ? "bg-background text-foreground shadow-xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                All Applications
+              </button>
+            </div>
+
             {attributedApplicantsSummary && (
               <>
                 <Badge variant="outline" className="text-xs font-mono">
@@ -428,11 +469,26 @@ export function AttributedCandidatesTable() {
 
                       {/* Job Requisition */}
                       <td className="px-4 py-3">
-                        <div
-                          className="font-semibold text-foreground truncate max-w-[180px]"
-                          title={item.jobTitle}
-                        >
-                          {item.jobTitle}
+                        <div className="flex items-center gap-1.5">
+                          <div
+                            className="font-semibold text-foreground truncate max-w-[180px]"
+                            title={
+                              item.appliedJobs && item.appliedJobs.length > 0
+                                ? item.appliedJobs.join(", ")
+                                : item.jobTitle
+                            }
+                          >
+                            {item.jobTitle}
+                          </div>
+                          {(item.applicationsCount ?? 1) > 1 && (
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] font-mono px-1.5 py-0 h-4 shrink-0"
+                              title={item.appliedJobs?.join(", ")}
+                            >
+                              +{(item.applicationsCount ?? 1) - 1} more
+                            </Badge>
+                          )}
                         </div>
                         <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                           <Building className="h-3 w-3 shrink-0" />
