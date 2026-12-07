@@ -19,7 +19,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { campaignsApi } from "@/lib/api/campaigns";
 import { exportToExcel } from "@/lib/utils/excelExport";
+import { formatCandidatePhone } from "@/lib/utils/phoneFormat";
 import { toast } from "@/components/ui/use-toast";
 import { format } from "date-fns";
 import {
@@ -35,6 +37,7 @@ import {
   FileText,
   UserCheck,
   Building,
+  Loader2,
 } from "lucide-react";
 
 export function AttributedCandidatesTable() {
@@ -55,6 +58,7 @@ export function AttributedCandidatesTable() {
 
   const [, startTransition] = useTransition();
   const [localSearch, setLocalSearch] = useState(applicantFilters.search || "");
+  const [isExporting, setIsExporting] = useState(false);
 
   // Load applicants on mount or when filters change
   useEffect(() => {
@@ -91,48 +95,72 @@ export function AttributedCandidatesTable() {
     dispatch(setApplicantPage(newPage));
   };
 
-  const handleExport = () => {
-    if (!attributedApplicants || attributedApplicants.length === 0) {
+  const handleExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const exportResult =
+        await campaignsApi.exportAttributedApplicants(applicantFilters);
+      const allRecords = exportResult?.applicants || [];
+
+      if (allRecords.length === 0) {
+        toast({
+          title: "Export Failed",
+          description:
+            "No attributed candidates to export with active filters.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const flatRows = allRecords.map((item, idx) => ({
+        "#": idx + 1,
+        "Candidate Name": item.candidateName,
+        "Candidate Email": item.candidateEmail,
+        "Candidate Phone":
+          formatCandidatePhone(
+            item.candidateCountryCode,
+            item.candidatePhone,
+          ) || "N/A",
+        "Applied Requisition": item.jobTitle,
+        Company: item.companyName || "N/A",
+        "Campaign Name": item.campaignName || "N/A",
+        "Campaign Code": item.campaignCode || "N/A",
+        Channel: item.platform || "direct",
+        "Acquisition Method":
+          item.appliedVia === "fast_track" ? "Fast-Track AI" : "Standard Form",
+        Status: item.status,
+        "Applied Date": item.appliedAt
+          ? format(new Date(item.appliedAt), "yyyy-MM-dd HH:mm")
+          : "N/A",
+        "Resume Link": item.resumeUrl || "Not Attached",
+      }));
+
+      const dateStr = format(new Date(), "yyyy-MM-dd");
+      exportToExcel(
+        flatRows,
+        `campaign-attributed-candidates-${dateStr}`,
+        "Candidates",
+      );
+
+      toast({
+        title: "Export Completed",
+        description: exportResult?.truncated
+          ? `Downloaded the latest ${flatRows.length.toLocaleString()} of ${(exportResult.totalMatching || flatRows.length).toLocaleString()} matching records.`
+          : `Downloaded all ${flatRows.length.toLocaleString()} attributed candidate records.`,
+      });
+    } catch (error) {
       toast({
         title: "Export Failed",
-        description: "No attributed candidates to export with active filters.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Unable to export attributed candidates.",
         variant: "destructive",
       });
-      return;
+    } finally {
+      setIsExporting(false);
     }
-
-    const flatRows = attributedApplicants.map((item, idx) => ({
-      "#": idx + 1,
-      "Candidate Name": item.candidateName,
-      "Candidate Email": item.candidateEmail,
-      "Candidate Phone": item.candidatePhone
-        ? `${item.candidateCountryCode ? `+${item.candidateCountryCode} ` : ""}${item.candidatePhone}`
-        : "N/A",
-      "Applied Requisition": item.jobTitle,
-      Company: item.companyName || "N/A",
-      "Campaign Name": item.campaignName || "N/A",
-      "Campaign Code": item.campaignCode || "N/A",
-      Channel: item.platform || "direct",
-      "Acquisition Method":
-        item.appliedVia === "fast_track" ? "Fast-Track AI" : "Standard Form",
-      Status: item.status,
-      "Applied Date": item.appliedAt
-        ? format(new Date(item.appliedAt), "yyyy-MM-dd HH:mm")
-        : "N/A",
-      "Resume Link": item.resumeUrl || "Not Attached",
-    }));
-
-    const dateStr = format(new Date(), "yyyy-MM-dd");
-    exportToExcel(
-      flatRows,
-      `campaign-attributed-candidates-${dateStr}`,
-      "Candidates",
-    );
-
-    toast({
-      title: "Export Completed",
-      description: `Downloaded ${flatRows.length} attributed candidate records.`,
-    });
   };
 
   const hasActiveFilters = Boolean(
@@ -180,15 +208,20 @@ export function AttributedCandidatesTable() {
               variant="outline"
               size="sm"
               className="text-xs h-8 gap-1.5"
-              onClick={handleExport}
+              onClick={() => void handleExport()}
               disabled={
+                isExporting ||
                 isLoadingAttributedApplicants ||
                 !attributedApplicants ||
                 attributedApplicants.length === 0
               }
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>Export Excel</span>
+              {isExporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span>{isExporting ? "Exporting..." : "Export Excel"}</span>
             </Button>
           </div>
         </div>
@@ -383,10 +416,10 @@ export function AttributedCandidatesTable() {
                             </div>
                             {item.candidatePhone && (
                               <div className="text-[10px] text-muted-foreground font-mono">
-                                {item.candidateCountryCode
-                                  ? `+${item.candidateCountryCode} `
-                                  : ""}
-                                {item.candidatePhone}
+                                {formatCandidatePhone(
+                                  item.candidateCountryCode,
+                                  item.candidatePhone,
+                                )}
                               </div>
                             )}
                           </div>

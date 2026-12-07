@@ -149,6 +149,29 @@ export interface GenerateLinkDTO {
   utmContent?: string;
 }
 
+const buildApplicantsQuery = (
+  filters?: IAttributedApplicantsFilters,
+  includePagination: boolean = true,
+): string => {
+  const params = new URLSearchParams();
+  if (includePagination) {
+    if (filters?.page) params.set("page", String(filters.page));
+    if (filters?.limit) params.set("limit", String(filters.limit));
+  }
+  if (filters?.campaignCode && filters.campaignCode !== "all")
+    params.set("campaignCode", filters.campaignCode);
+  if (filters?.platform && filters.platform !== "all")
+    params.set("platform", filters.platform);
+  if (filters?.jobPostId && filters.jobPostId !== "all")
+    params.set("jobPostId", filters.jobPostId);
+  if (filters?.status && filters.status !== "all")
+    params.set("status", filters.status);
+  if (filters?.search) params.set("search", filters.search);
+  if (filters?.startDate) params.set("startDate", filters.startDate);
+  if (filters?.endDate) params.set("endDate", filters.endDate);
+  return params.toString() ? `?${params.toString()}` : "";
+};
+
 export const campaignsApi = {
   getSummary: async (): Promise<GlobalDashboardSummary> => {
     const res = await apiClient<{
@@ -342,26 +365,22 @@ export const campaignsApi = {
   getAttributedApplicants: async (
     filters?: IAttributedApplicantsFilters,
   ): Promise<IAttributedApplicantsResponse> => {
-    const params = new URLSearchParams();
-    if (filters?.page) params.set("page", String(filters.page));
-    if (filters?.limit) params.set("limit", String(filters.limit));
-    if (filters?.campaignCode && filters.campaignCode !== "all")
-      params.set("campaignCode", filters.campaignCode);
-    if (filters?.platform && filters.platform !== "all")
-      params.set("platform", filters.platform);
-    if (filters?.jobPostId && filters.jobPostId !== "all")
-      params.set("jobPostId", filters.jobPostId);
-    if (filters?.status && filters.status !== "all")
-      params.set("status", filters.status);
-    if (filters?.search) params.set("search", filters.search);
-    if (filters?.startDate) params.set("startDate", filters.startDate);
-    if (filters?.endDate) params.set("endDate", filters.endDate);
-
-    const query = params.toString() ? `?${params.toString()}` : "";
+    const query = buildApplicantsQuery(filters, true);
     const res = await apiClient<{
       success: boolean;
       data: IAttributedApplicantsResponse;
     }>(`/api/v2/campaigns/admin/applicants${query}`);
+    return res.data;
+  },
+
+  exportAttributedApplicants: async (
+    filters?: IAttributedApplicantsFilters,
+  ): Promise<IAttributedApplicantsExportResponse> => {
+    const query = buildApplicantsQuery(filters, false);
+    const res = await apiClient<{
+      success: boolean;
+      data: IAttributedApplicantsExportResponse;
+    }>(`/api/v2/campaigns/admin/applicants/export${query}`);
     return res.data;
   },
 };
@@ -475,4 +494,11 @@ export interface IAttributedApplicantsResponse {
     fastTrackCount: number;
     standardCount: number;
   };
+}
+
+export interface IAttributedApplicantsExportResponse {
+  applicants: IAttributedApplicantItem[];
+  total: number;
+  totalMatching?: number;
+  truncated?: boolean;
 }
